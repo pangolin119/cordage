@@ -1,0 +1,625 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>繩索架點挑戰</title>
+<meta name="claude:search" content="繩索固定點分力遊戲。用扁帶組出均力或分力、接上分力盤、替每個繩端選繩結，拖曳節點後進行拉力測試，看繩子是否斷裂、固定點是否拔出。類似攀岩、繩索救援架點模擬器。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* 版面：左繩結、中岩壁、右系統與結果；窄螢幕直向堆疊 */
+:root{--bg:#e7ecee;--panel:#f8fafb;--ink:#17242b;--mute:#56676f;--line:#c3ced3;--rock:#cfd8dc;--rock2:#b6c3c9;--accent:#0b6e8f;--accent-ink:#fff;--rope:#d9541e;--ok:#1d7a46;--bad:#b3261e;--super:#1d7a46;--weak:#9a6400;--even:#7b3fb3}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10181c;--panel:#18232a;--ink:#e6eef1;--mute:#93a6af;--line:#2e3f48;--rock:#22313a;--rock2:#2d404b;--accent:#4fc0e0;--accent-ink:#06222c;--rope:#ff8a4c;--ok:#5fd393;--bad:#ff7a70;--super:#5fd393;--weak:#f0b84a;--even:#c796f2;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10181c;--panel:#18232a;--ink:#e6eef1;--mute:#93a6af;--line:#2e3f48;--rock:#22313a;--rock2:#2d404b;--accent:#4fc0e0;--accent-ink:#06222c;--rope:#ff8a4c;--ok:#5fd393;--bad:#ff7a70;--super:#5fd393;--weak:#f0b84a;--even:#c796f2;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans TC",system-ui,sans-serif;padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1200px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between;margin-bottom:12px}
+h1{font-size:24px;margin:0}
+h2{font-size:13px;margin:0 0 8px;color:var(--mute);letter-spacing:.08em}
+.num{font-family:"Barlow Condensed","Noto Sans TC",sans-serif;font-weight:700;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:210px minmax(0,1fr) 260px;gap:12px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px;min-width:0}
+.col{display:flex;flex-direction:column;gap:12px;min-width:0}
+button,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:7px 10px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible,select:focus-visible,.hit:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.knots{display:flex;flex-direction:column;gap:6px}
+@media (max-width:900px){.knots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+.knots button{display:flex;justify-content:space-between;gap:6px;text-align:left;align-items:center}
+.knots small{display:block;font-size:12px;opacity:.8;line-height:1.3}
+.knots .num{font-size:20px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.go{width:100%;background:var(--rope);border-color:var(--rope);color:var(--bg);font-weight:700;font-size:17px;padding:11px}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+svg{display:block;width:100%;height:auto;touch-action:none;border-radius:6px;background:var(--rock);border:1px solid var(--line)}
+svg text{fill:var(--ink);font-family:"Barlow Condensed","Noto Sans TC",sans-serif;font-weight:700;paint-order:stroke;stroke:var(--rock);stroke-width:4px;stroke-linejoin:round}
+.hit{cursor:pointer}
+.load{font-size:30px;color:var(--rope)}
+#result ul{list-style:none;padding:0;margin:8px 0}
+#result li{margin:3px 0}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+.tools{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.tools button{text-align:left}
+.tools .del[aria-pressed="true"]{background:var(--bad);border-color:var(--bad);color:var(--bg)}
+.deleting .hit,.deleting [data-del]{cursor:pointer}
+.runs{font-size:13px}.runs li{padding:6px 0;border-top:1px solid var(--line)}
+.fld{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:13px}.fld input,.fld select{width:9.5em;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:5px 8px}
+.branch{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.branch b{min-width:11em}
+.branch label{display:flex;gap:6px;align-items:center;font-size:13px}
+.branch select{padding:4px 6px}
+.stars{font-size:28px;letter-spacing:4px;color:var(--rope)}
+details{margin-top:12px}summary{cursor:pointer;font-weight:700}
+</style>
+<div class="wrap">
+<header>
+  <h1>繩索架點挑戰</h1>
+  <div>繩索本身強度 <span class="num">26 kN</span>　重物重量 <span class="num load" id="load"></span><span id="kg"></span>　三星過關 <span class="num" id="wins">0</span></div>
+</header>
+<div class="grid">
+  <div class="panel">
+    <h2>① 選裝備</h2>
+    <div class="tools">
+      <button data-tool="rope" aria-pressed="true">繩子直接接固定點</button>
+      <button data-tool="even" aria-pressed="false">扁帶・均力</button>
+      <button data-tool="split" aria-pressed="false">扁帶・分力</button>
+      <div class="seg" id="cnt" role="group" aria-label="扁帶接點數">
+        <button data-cnt="2" aria-pressed="true">接 2 點</button>
+        <button data-cnt="3" aria-pressed="false">接 3 點</button>
+      </div>
+      <button data-tool="del" class="del" aria-pressed="false">✕ 刪除繩子／扁帶</button>
+    </div>
+    <h2>② 選繩結</h2>
+    <div class="knots" id="knots"></div>
+    <p class="note">新接的繩兩端會用這個繩結。點圖上的繩端圓點，可單獨換掉那一端。</p>
+  </div>
+  <div class="col">
+    <svg id="scene" viewBox="0 0 800 520" aria-label="岩壁、固定點、扁帶與分力盤"></svg>
+    <p class="note" id="tip" style="margin:0" aria-live="polite"></p>
+    <div class="row">
+      <select id="type" aria-label="關卡類型">
+        <option value="random">關卡：隨機</option>
+        <option value="four">四個不穩固固定點</option>
+        <option value="two">二個超強固定點</option>
+        <option value="mix">一超強 + 2～4 不穩固</option>
+      </select>
+      <button id="new">換一關</button>
+      <button id="clear">全部刪除</button>
+      <button id="hint">看一組解答</button>
+      <button id="preview" aria-pressed="true">受力預估</button>
+      <button id="edit" aria-pressed="false">編輯模式</button>
+    </div>
+    <div class="panel">
+      <h2>繩段與扁帶</h2>
+      <div id="list"></div>
+    </div>
+  </div>
+  <div class="col">
+    <div class="panel">
+      <p class="note" style="margin:0 0 10px">③ 拖曳分力盤或扁帶的集結點，調整角度。</p>
+      <button class="go" id="test">④ 拉力測試</button>
+    </div>
+    <div class="panel" id="editor" hidden></div>
+    <div class="panel" id="result" aria-live="polite"></div>
+  </div>
+</div>
+<details class="panel">
+  <summary>遊戲規則與計算方式</summary>
+  <p><b>架構：</b>固定點 →（扁帶）→ 繩子 → 分力盤 → 重物。每個固定點最多使用兩次，兩條受力會依方向合成一個合力，合力超過固定點強度就會拔出。各扁帶可分別選均力或分力，因此同一系統能混用兩種。</p>
+  <p><b>繩結：</b>繩段強度 = 26 kN × 兩端繩結中較弱者的保留強度。例如 8 字結 26 × 85% = 22.1 kN，蝴蝶結 26 × 70% = 18.2 kN。</p>
+  <p><b>扁帶：</b>強度 22 kN（參考值），可接 2 或 3 個固定點。<b>均力</b>時扁帶可滑動，兩臂張力相同；一點失效後會滑長，下墜較多。<b>分力</b>時中間打結固定，兩臂長度不變，依角度與長短分配受力。</p>
+  <p><b>分力盤：</b>匯集各繩段並吊掛重物，本遊戲假設它不會損壞。</p>
+  <p><b>衝擊力：</b>元件失效後，重物（質量 = 重量 ÷ 9.81）開始下墜或擺盪，遊戲每 0.003 秒計算一次繩子伸長量與張力。繩子拉力 = EA × 伸長量 ÷ 原長，EA 取 200 kN（10 kN 約伸長 5%）。任何瞬間超過強度就斷裂。下墜越多、繩越短，衝擊越大；擺盪的衝擊比直接墜落小。模型不計繩結吸震與阻尼。</p>
+  <p><b>星等：</b>★ 重物沒墜落　★★ 沒有固定點拔出、沒有斷繩　★★★ 任一不穩固固定點突然失效時，系統仍撐得住。超強固定點不會失效，不模擬繩子斷裂，也不限制繩數。超強固定點永遠不會失效，可以在同一個超強點接兩條繩。</p>
+  <p class="note">這是簡化的遊戲模型，數值為遊戲設定，不可用於實際架設。實際架點請依合格教練與器材廠商資料。</p>
+</details>
+</div>
+<script>
+const ROPE=26, SLING=22, EA=200;
+const KNOTS=[
+ {id:'f8',name:'8 字結',k:.85,tag:''},
+ {id:'bf',name:'蝴蝶結',k:.70,tag:''},
+ {id:'bow',name:'稱人結',k:.70,tag:'參考值'},
+ {id:'clove',name:'雙套結',k:.65,tag:'參考值'},
+ {id:'oh',name:'單結',k:.60,tag:'參考值'}];
+const knot=id=>KNOTS.find(x=>x.id===id);
+const $=id=>document.getElementById(id);
+const dist=(p,a)=>Math.hypot(p.x-a.x,p.y-a.y);
+
+/* ---- 力學：座標單位公尺，y 向下。節點 0 = 分力盤，其餘 = 扁帶集結點 ---- */
+const strength=b=>ROPE*Math.min(knot(b.a).k,knot(b.b).k);
+const avg=a=>a.reduce((s,v)=>s+v,0)/a.length;
+/* 均力扁帶的集結點：固定高度下，兩臂總長最短處 */
+function restPos(b,anchors){
+  if(b.mode!=='even')return b.pos;
+  let lo=0,hi=8;const S=x=>b.anchors.reduce((s,i)=>s+dist({x,y:b.pos.y},anchors[i]),0);
+  for(let n=0;n<50;n++){const a=lo+(hi-lo)/3,c=hi-(hi-lo)/3;S(a)<S(c)?hi=c:lo=a}
+  return{x:(lo+hi)/2,y:b.pos.y};
+}
+function build(branches,anchors,plate){
+  const nodes=[{...plate}],els=[];
+  branches.forEach((b,bi)=>{
+    if(b.anchors.length===1){
+      const i=b.anchors[0];els.push({type:'rope',bi,n:-1,legs:[{n:0,anchor:i}],L:dist(plate,anchors[i])});return}
+    const p=restPos(b,anchors),n=nodes.push({...p})-1;
+    els.push({type:'rope',bi,n,legs:[{n:0,m:n}],L:dist(plate,p)});
+    const arms=b.anchors.map(i=>({n,anchor:i}));
+    if(b.mode==='even')els.push({type:'sling',bi,n,legs:arms,L:arms.reduce((s,l)=>s+dist(p,anchors[l.anchor]),0)});
+    else arms.forEach(l=>els.push({type:'sling',bi,n,legs:[l],L:dist(p,anchors[l.anchor])}));
+  });
+  return{nodes,els};
+}
+const anchored=(els,n)=>els.some(e=>e.type==='sling'&&e.n===n&&!e.dead);
+const holding=els=>els.filter(e=>e.type==='rope'&&!e.dead&&(e.n<0||anchored(els,e.n)));
+function evalAt(x,els,anchors,F){
+  const N=x.length,g=Array(N).fill(0),H=g.map(()=>Array(N).fill(0)),T=[];
+  let E=-F*x[1];g[1]=-F;
+  for(let n=1;n<N/2;n++)if(anchored(els,n)){E-=.02*x[2*n+1];g[2*n+1]-=.02}
+  els.forEach((el,ei)=>{
+    if(el.dead){T[ei]=0;return}
+    const gs=Array(N).fill(0),legs=[];let S=0;
+    for(const l of el.legs){
+      const a=2*l.n,b=l.m===undefined?-1:2*l.m,q=b<0?anchors[l.anchor]:{x:x[b],y:x[b+1]};
+      const dx=x[a]-q.x,dy=x[a+1]-q.y,d=Math.hypot(dx,dy)||1e-6,u=[dx/d,dy/d];S+=d;
+      gs[a]+=u[0];gs[a+1]+=u[1];if(b>=0){gs[b]-=u[0];gs[b+1]-=u[1]}
+      legs.push({a,b,d,u});
+    }
+    const k=EA/el.L,e=Math.max(0,S-el.L),t=k*e;T[ei]=t;E+=.5*k*e*e;
+    if(!e)return;
+    for(let i=0;i<N;i++){g[i]+=t*gs[i];if(gs[i])for(let j=0;j<N;j++)H[i][j]+=k*gs[i]*gs[j]}
+    for(const{a,b,d,u}of legs)for(let i=0;i<2;i++)for(let j=0;j<2;j++){
+      const v=t*((i===j?1:0)-u[i]*u[j])/d;H[a+i][a+j]+=v;
+      if(b>=0){H[b+i][b+j]+=v;H[a+i][b+j]-=v;H[b+i][a+j]-=v}}
+  });
+  return{E,g,H,T};
+}
+/* 每個固定點承受的合力（向量相加） */
+function anchorForces(els,anchors,x,T){
+  const v=anchors.map(()=>[0,0]);
+  els.forEach((e,ei)=>{if(e.dead)return;for(const l of e.legs){
+    if(l.anchor===undefined)continue;
+    const a=anchors[l.anchor],dx=x[2*l.n]-a.x,dy=x[2*l.n+1]-a.y,d=Math.hypot(dx,dy)||1e-6;
+    v[l.anchor][0]+=T[ei]*dx/d;v[l.anchor][1]+=T[ei]*dy/d}});
+  return v.map(p=>Math.hypot(...p));
+}
+function linsolve(A,b){
+  const n=b.length;
+  for(let c=0;c<n;c++)for(let r=c+1;r<n;r++){const f=A[r][c]/A[c][c];if(!f)continue;for(let k=c;k<n;k++)A[r][k]-=f*A[c][k];b[r]-=f*b[c]}
+  for(let r=n-1;r>=0;r--){for(let k=r+1;k<n;k++)b[r]-=A[r][k]*b[k];b[r]/=A[r][r]}
+  return b;
+}
+/* 找出能量最低的節點位置（阻尼牛頓法）。hold = 分力盤固定，只解扁帶點 */
+function solve(els,anchors,F,start,hold){
+  let x=start.slice(),s=evalAt(x,els,anchors,F),mu=hold?.01:1;
+  const pin=s=>{if(!hold)return;s.g[0]=s.g[1]=0;s.H.forEach((r,i)=>{for(const j of[0,1]){r[j]=i===j?1:0;s.H[j][i]=i===j?1:0}})};
+  pin(s);
+  for(let n=0;n<(hold?60:600)&&Math.hypot(...s.g)>(hold?2e-3:1e-4);n++){
+    const d=linsolve(s.H.map((r,i)=>r.map((v,j)=>i===j?v+mu:v)),s.g.map(v=>-v));
+    const m=Math.max(...d.map(Math.abs)),c=m>.4?.4/m:1;
+    const q=x.map((v,i)=>v+d[i]*c),t=evalAt(q,els,anchors,F);pin(t);
+    if(t.E<s.E+1e-10){x=q;s=t;mu=Math.max(1e-4,mu/4)}else mu*=6;
+    if(mu>1e8)break;
+  }
+  return{x,T:s.T};
+}
+/* 動態模擬：重物質量 = F/g，逐步積分下墜與擺盪，超過強度的元件當下斷開。
+   cut = 突然失效的固定點 {anchor} 或繩子 {rope} */
+const G=9.81,DT=.003,STEPS=400;
+function simulate(branches,anchors,plate,F,cut){
+  const{nodes,els}=build(branches,anchors,plate),events=[],peak=[],peakA=anchors.map(()=>0);
+  let cur=solve(els,anchors,F,nodes.flatMap(p=>[p.x,p.y])),x=cur.x,T=cur.T;
+  const y0=x[1],mass=F/G;
+  let impact=F,drop=0,rope=null,v=[0,0];
+  const removeAnchor=i=>els.forEach(e=>{
+    e.legs=e.legs.filter(l=>l.anchor!==i);if(!e.legs.length)e.dead=true});
+  /* 記錄峰值，並斷開超載最嚴重的元件 */
+  const overload=()=>{
+    const af=anchorForces(els,anchors,x,T);
+    af.forEach((t,i)=>peakA[i]=Math.max(peakA[i],t));
+    let worst=null;
+    const check=(kind,cap,t,ei,anchor)=>{const q=t/cap;if(q>1&&(!worst||q>worst.q))worst={kind,cap,t,q,ei,bi:els[ei].bi,anchor}};
+    els.forEach((e,ei)=>{
+      peak[ei]=Math.max(peak[ei]||0,T[ei]);
+      if(e.dead)return;const t=T[ei];
+      for(const l of e.legs)if(l.anchor!==undefined)check('anchor',anchors[l.anchor].cap,af[l.anchor],ei,l.anchor);
+      const cap=e.type==='rope'?strength(branches[e.bi]):SLING;
+      if(e.type==='rope'&&(!rope||t/cap>rope.t/rope.cap))rope={t,cap,bi:e.bi};
+      check(e.type,cap,t,ei);
+    });
+    if(!worst)return false;
+    events.push(worst);
+    if(worst.kind==='anchor')removeAnchor(worst.anchor);else els[worst.ei].dead=true;
+    return true;
+  };
+  const done=held=>({held,events,els,peak,peakA,impact,drop,rope,
+    x:held&&(cut||events.length)?solve(els,anchors,F,x).x:x});
+  if(cut){
+    if(cut.anchor!==undefined)removeAnchor(cut.anchor);
+    else els.forEach(e=>{if(e.type==='rope'&&e.bi===cut.rope)e.dead=true});
+  }else if(!overload())return done(true);
+  if(!holding(els).length)return done(false);
+  for(let step=0;step<STEPS;step++){
+    cur=solve(els,anchors,0,x,true);x=cur.x;T=cur.T;
+    if(overload()){if(!holding(els).length)return done(false);continue}
+    const g=evalAt(x,els,anchors,0).g;
+    impact=Math.max(impact,Math.hypot(g[0],g[1]));
+    v[0]-=g[0]/mass*DT;v[1]+=(G-g[1]/mass)*DT;
+    x[0]+=v[0]*DT;x[1]+=v[1]*DT;
+    drop=Math.max(drop,x[1]-y0);
+    if(x[1]>8)return done(false);
+  }
+  return done(true);
+}
+/* full = 跑完全部備份情境（顯示分析用）；否則一失敗就停 */
+function grade(branches,anchors,plate,F,full){
+  const main=simulate(branches,anchors,plate,F);
+  const all=[...new Set(branches.flatMap(b=>b.anchors))];
+  const clean=main.held&&!main.events.length;
+  /* 備份測試：逐一切斷每條繩、逐一拔掉每個不穩固點（超強固定點不會失效） */
+  const cuts=[...all.filter(i=>anchors[i].kind!=='s').map(i=>({anchor:i}))];
+  let weak=null;const runs=[];
+  if(clean)for(const c of cuts){
+    const r=simulate(branches,anchors,plate,F,c);runs.push({cut:c,...r});
+    if(!r.held){weak=weak||c;if(!full)break}
+  }
+  /* 不模擬繩子斷裂，也沒有繩數限制；只看不穩固點失效後是否撐住 */
+  const backup=clean&&!weak;
+  return{main,clean,backup,weak,runs,stars:(main.held?1:0)+(clean?1:0)+(backup?1:0)};
+}
+
+/* ---- 關卡產生：保證至少有一組三星解 ---- */
+const rand=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const mk=(an,mode,anchors,kn='f8')=>({anchors:an,mode,a:kn,b:kn,
+  pos:an.length>1?{x:avg(an.map(i=>anchors[i].x)),y:Math.max(...an.map(i=>anchors[i].y))+.9}:null});
+function tryPlates(branches,anchors,F,ys,dxs){
+  const cx=avg(branches.flatMap(b=>b.anchors).map(i=>anchors[i].x));
+  for(const y of ys)for(const dx of dxs){
+    const plate={x:cx+dx,y};
+    if(grade(branches,anchors,plate,F).stars===3)return{branches,plate};
+  }
+  return null;
+}
+/* 只用直接接繩，用來決定可過關的拉力 */
+function findDirect(anchors,F){
+  for(let m=1;m<(1<<anchors.length);m++){
+    const ids=anchors.map((_,i)=>i).filter(i=>m>>i&1),br=ids.map(i=>mk([i],'rope',anchors));if(!br.length)continue;
+    const s=tryPlates(br,anchors,F,[3.4,4.2],[0,-.5,.5]);
+    if(s)return s;
+  }
+  return null;
+}
+/* 解答優先給「均力＋分力混用」的架法 */
+function findMixed(anchors,F){
+  const o=anchors.map((_,i)=>i).sort((a,b)=>anchors[a].x-anchors[b].x),[p,q,r,t,u]=o;
+  const plans={2:[[[p,q],[p]],[[p,q],[q]],[[p,q],[p,q]]],3:[[[p,q],[r]],[[p],[q,r]]],
+    4:[[[p,q],[r,t]],[[p,q],[r],[t]],[[p],[q],[r,t]],[[p],[q,r],[t]]],
+    5:[[[p,q],[r],[t,u]],[[p,q],[r,t],[u]],[[p],[q,r],[t,u]]]}[o.length];
+  for(const modes of[['even','split'],['split','even'],['even','even'],['split','split']])for(const plan of plans){
+    let k=0;const br=plan.map(an=>mk(an,an.length>1?modes[k++%2]:'rope',anchors));
+    const s=tryPlates(br,anchors,F,[3.5,4.2],[0]);
+    if(s)return s;
+  }
+  return null;
+}
+function makeLevel(type){
+  if(type==='random')type=pick(['four','two','mix']);
+  for(;;){
+    let kinds=type==='four'?['w','w','w','w']:type==='two'?['s','s']:['s',...Array(pick([2,3,4])).fill('w')];
+    kinds.sort(()=>Math.random()-.5);
+    const n=kinds.length,anchors=kinds.map((k,i)=>({
+      kind:k,x:n===2?(i?rand(5,6.6):rand(1.4,3)):.9+6.2*(i+.5)/n+rand(-.3,.3),y:rand(.55,1.6),
+      cap:k==='s'?Infinity:Math.round(rand(4,10))}));
+    const loads=type==='two'?[12,10,9,8,7,6,5,4]:[8,7,6,5,4,3.5,3,2.5,2,1.5,1];
+    for(const F of loads.slice(Math.floor(rand(0,3)))){
+      const direct=findDirect(anchors,F);
+      if(direct)return{type,anchors,F,sol:findMixed(anchors,F)||direct};
+    }
+  }
+}
+
+/* ---- 畫面 ---- */
+let nsl=2,edit=false,selA=null,level,branches=[],plate={x:4,y:3.4},tool='rope',pending=null,sel='f8',show=true,result=null,wins=0,helped=false,scored=false;
+try{wins=+localStorage.getItem('rope-wins')||0}catch(e){}
+const X=v=>v*100,fmt=v=>v.toFixed(1);
+const SHORT={f8:'8',bf:'蝶',bow:'稱',clove:'雙',oh:'單'},LETTER='ABCDEFGHIJ',MAXUSE=2;
+const MODE={even:'均力',split:'分力'};
+const NS='http://www.w3.org/2000/svg';
+function el(tag,attrs,text,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!==undefined)e.textContent=text;(parent||$('scene')).appendChild(e);return e}
+const label=(x,y,text,size,color,parent)=>el('text',{x,y,'text-anchor':'middle','font-size':size,style:`fill:var(--${color||'ink'})`},text,parent);
+const uses=i=>branches.filter(b=>b.anchors.includes(i)).length;
+let notice='';
+const who=b=>b.anchors.length>1?`${MODE[b.mode]}扁帶（固定點 ${b.anchors.map(i=>i+1).join('＋')}）`:`固定點 ${b.anchors[0]+1}`;
+function angle(o,a,b){let d=Math.abs(Math.atan2(a.y-o.y,a.x-o.x)-Math.atan2(b.y-o.y,b.x-o.x))*180/Math.PI;return Math.round(d>180?360-d:d)}
+
+function draw(){
+  const svg=$('scene'),f=document.activeElement,fk=f&&svg.contains(f)?['a','n','end'].map(k=>f.dataset[k]!==undefined?`[data-${k}="${f.dataset[k]}"]`:'').join(''):'';
+  svg.innerHTML='';
+  const{anchors,F}=level,done=result&&result.main?result.main:null;
+  el('path',{d:'M0 0H800V70L690 48 560 82 430 40 300 76 170 44 60 80 0 56Z',style:'fill:var(--rock2)'});
+  el('path',{d:'M90 80L140 250 110 420M610 70L560 200 640 330 600 520M330 120L370 210',style:'fill:none;stroke:var(--rock2);stroke-width:3'});
+  const built=build(branches,anchors,plate);
+  let els=built.els,x=built.nodes.flatMap(p=>[p.x,p.y]),T=null,AF=null;
+  if(done){els=done.els;x=done.x;T=done.peak;AF=done.peakA}
+  else if(branches.length&&show){const s=solve(els,anchors,F,x);x=x.slice();T=s.T;AF=anchorForces(els,anchors,s.x,T)}
+  const fallen=done&&!done.held;
+  const P=fallen?{x:x[0]||4,y:4.5}:{x:x[0],y:x[1]};
+  const pt=l=>l.anchor!==undefined?anchors[l.anchor]:{x:x[2*l.m],y:x[2*l.m+1]};
+  const nodeAt=n=>n<=0?P:{x:x[2*n],y:x[2*n+1]};
+  const labels=[],dots=[];
+  /* 依原始結構畫線，失效者畫虛線 */
+  built.els.forEach((orig,ei)=>{
+    const now=els[ei],bi=orig.bi,b=branches[bi];
+    orig.legs.forEach(l=>{
+      const gone=now.dead||(l.anchor!==undefined&&!now.legs.some(m=>m.anchor===l.anchor))||fallen;
+      let A=nodeAt(l.n),B=pt(l);
+      /* 同起點同終點的兩條直接繩，左右錯開 */
+      if(b.anchors.length===1){
+        const twins=branches.map((o,k)=>o.anchors.length===1&&o.anchors[0]===b.anchors[0]?k:-1).filter(k=>k>=0);
+        if(twins.length>1){
+          const len=Math.hypot(B.x-A.x,B.y-A.y)||1,off=twins.indexOf(bi)?.17:-.17,ox=(B.y-A.y)/len*off,oy=-(B.x-A.x)/len*off;
+          A={x:A.x+ox,y:A.y+oy};B={x:B.x+ox,y:B.y+oy};
+        }
+      }
+      const color=gone?'bad':orig.type==='rope'?'rope':b.mode==='even'?'even':'accent';
+      el('line',{x1:X(A.x),y1:X(A.y),x2:X(B.x),y2:X(B.y),style:`stroke:var(--${color});stroke-width:${orig.type==='rope'?5:11};stroke-linecap:round`+(gone?';stroke-dasharray:4 14':'')});
+      const at=t=>({x:X(A.x+(B.x-A.x)*t),y:X(A.y+(B.y-A.y)*t)});
+      if(T){let t=orig.type==='rope'?(bi%2?.62:.45):.5,m=at(t);
+        while(t<.85&&labels.some(o=>Math.abs(o[0]-m.x)<60&&Math.abs(o[1]-m.y-6)<22))m=at(t+=.1);
+        const cap=orig.type==='rope'?strength(b):SLING,over=T[ei]>cap||(l.anchor!==undefined&&AF[l.anchor]>anchors[l.anchor].cap);
+        labels.push([m.x,m.y+6,fmt(T[ei])+' kN',20,over?'bad':'ink'])}
+      if(orig.type==='rope'){ /* 兩端繩結 */
+        const len=Math.hypot(B.x-A.x,B.y-A.y)*100,t=Math.min(.25,34/len);
+        for(const[from,dir,end]of[[t,1,'b'],[1-t,-1,'a']]){
+          let u=from,p=at(u);
+          for(let n=0;n<4&&dots.some(d=>Math.hypot(d[0].x-p.x,d[0].y-p.y)<28);n++)p=at(u+=dir*30/len);
+          dots.push([p,bi,end]);
+        }
+      }
+    });
+  });
+  labels.forEach(l=>label(...l));
+  /* 刪除模式：每段線加上寬的點擊範圍 */
+  svg.classList.toggle('deleting',tool==='del');
+  if(tool==='del')built.els.forEach(e=>e.legs.forEach(l=>{
+    const A=nodeAt(l.n),B=pt(l);
+    el('line',{'data-del':e.bi,x1:X(A.x),y1:X(A.y),x2:X(B.x),y2:X(B.y),style:'stroke:transparent;stroke-width:26'});
+  }));
+  dots.forEach(([p,bi,end])=>{
+    const b=branches[bi],g=el('g',{class:'hit',tabindex:0,role:'button','data-end':bi+end,'aria-label':`繩 ${LETTER[bi]} ${end==='a'?'上端':'分力盤端'}：${knot(b[end]).name}`});
+    el('circle',{cx:p.x,cy:p.y,r:14,style:'fill:var(--panel);stroke:var(--rope);stroke-width:3'},undefined,g);
+    el('text',{x:p.x,y:p.y+6,'text-anchor':'middle','font-size':17,style:'stroke:none'},SHORT[b[end]],g);
+  });
+  /* 扁帶集結點 */
+  built.nodes.forEach((_,n)=>{
+    if(!n)return;
+    const bi=built.els.find(e=>e.n===n).bi,b=branches[bi],p=nodeAt(n),px=X(p.x),py=X(p.y),c=b.mode==='even'?'even':'accent';
+    const g=el('g',{'data-n':bi,class:'hit',style:'cursor:grab',tabindex:0,role:'button','aria-label':`${MODE[b.mode]}扁帶集結點，可用方向鍵移動`});
+    el('circle',{cx:px,cy:py,r:24,style:'fill:transparent'},undefined,g);
+    const attr={style:`fill:var(--panel);stroke:var(--${c});stroke-width:5`};
+    b.mode==='even'?el('circle',{cx:px,cy:py,r:13,...attr},undefined,g):el('rect',{x:px-12,y:py-12,width:24,height:24,...attr},undefined,g);
+    const pts=b.anchors.map(i=>anchors[i]);let ang=0;
+    for(let u=0;u<pts.length;u++)for(let v=u+1;v<pts.length;v++)ang=Math.max(ang,angle(p,pts[u],pts[v]));
+    label(px+(p.x<=P.x?-62:62),py+6,`${MODE[b.mode]} ${ang}°`,18,c,g);
+  });
+  anchors.forEach((a,i)=>{
+    const out=done&&done.events.some(e=>e.kind==='anchor'&&e.anchor===i);
+    const g=el('g',{class:'hit',tabindex:0,role:'button','data-a':i,'aria-label':`固定點${i+1} ${a.kind==='s'?'超強':'不穩固 '+a.cap+'kN'}`});
+    const ax=X(a.x),ay=X(a.y),c=out?'bad':a.kind==='s'?'super':'weak';
+    el('circle',{cx:ax,cy:ay,r:30,style:`fill:transparent`+((pending&&pending.includes(i))||(edit&&selA===i)?';stroke:var(--accent);stroke-width:4;stroke-dasharray:6 5':'')},undefined,g);
+    if(a.kind==='s')el('rect',{x:ax-15,y:ay-15,width:30,height:30,rx:3,style:`fill:var(--panel);stroke:var(--${c});stroke-width:7`},undefined,g);
+    else el('path',{d:`M${ax} ${ay-19}L${ax+19} ${ay+14}H${ax-19}Z`,style:`fill:var(--panel);stroke:var(--${c});stroke-width:6`},undefined,g);
+    el('text',{x:ax,y:ay+7,'text-anchor':'middle','font-size':17,style:'stroke:none'},i+1,g);
+    label(ax,ay-26,out?'拔出！':a.kind==='s'?'超強':'不穩 '+a.cap+' kN',20,c,g);
+    if(uses(i)>1){
+      label(ax+34,ay+7,'×'+uses(i),18,'ink',g);
+      if(AF)label(ax,ay+38,'合力 '+fmt(AF[i])+' kN',18,AF[i]>a.cap?'bad':'ink',g);
+    }
+  });
+  /* 分力盤與重物 */
+  const g=el('g',{'data-n':'P',class:'hit',style:'cursor:grab',tabindex:0,role:'button','aria-label':'分力盤，可用方向鍵移動'});
+  const px=X(P.x),py=X(P.y);
+  el('path',{d:`M${px-40} ${py-10}Q${px-42} ${py-18} ${px-30} ${py-18}H${px+30}Q${px+42} ${py-18} ${px+40} ${py-10}L${px+12} ${py+22}Q${px} ${py+32} ${px-12} ${py+22}Z`,style:'fill:var(--mute);stroke:var(--ink);stroke-width:3'},undefined,g);
+  [[-24,-7],[0,-7],[24,-7],[0,15]].forEach(([dx,dy])=>el('circle',{cx:px+dx,cy:py+dy,r:6,style:'fill:var(--panel)'},undefined,g));
+  el('line',{x1:px,y1:py+27,x2:px,y2:py+44,style:'stroke:var(--ink);stroke-width:4'},undefined,g);
+  el('rect',{x:px-35,y:py+42,width:70,height:38,rx:4,style:'fill:var(--ink)'},undefined,g);
+  el('text',{x:px,y:py+69,'text-anchor':'middle','font-size':24,style:'fill:var(--panel);stroke:none'},F+' kN',g);
+  if(fk)svg.querySelector(fk)?.focus();
+}
+function list(){
+  const box=$('list');
+  if(!branches.length){box.innerHTML='<p class="note" style="margin:0">還沒有任何繩段。選裝備後點固定點。</p>';return}
+  const opts=v=>KNOTS.map(k=>`<option value="${k.id}"${k.id===v?' selected':''}>${k.name} ${Math.round(k.k*100)}%</option>`).join('');
+  box.innerHTML=branches.map((b,i)=>`<div class="branch">
+    <b>繩 ${LETTER[i]}：${who(b)}</b>
+    ${b.anchors.length>1?`<label>扁帶<select id="m${i}" data-i="${i}" data-k="mode"><option value="even"${b.mode==='even'?' selected':''}>均力</option><option value="split"${b.mode==='split'?' selected':''}>分力</option></select></label>`:''}
+    <label>${b.anchors.length>1?'扁帶端':'固定點端'}<select id="a${i}" data-i="${i}" data-k="a">${opts(b.a)}</select></label>
+    <label>分力盤端<select id="b${i}" data-i="${i}" data-k="b">${opts(b.b)}</select></label>
+    <span class="num">${fmt(strength(b))} kN</span>
+    <button data-del="${i}">刪除</button></div>`).join('');
+}
+function panel(){
+  const r=result,box=$('result');
+  if(!r){box.innerHTML='<h2>測試結果</h2><p class="note">架好後按「拉力測試」。超強固定點不會失效。</p>';return}
+  if(r.hint){box.innerHTML='<h2>解答已套用</h2><p>這是其中一組三星架法，按「拉力測試」驗證。套用解答的關卡不計分。</p>';return}
+  if(r.empty){box.innerHTML='<h2>測試結果</h2><p class="bad">還沒有接任何固定點。先選裝備，再點固定點。</p>';return}
+  const ev=r.main.events.map(e=>{
+    const n=LETTER[e.bi];
+    return `<li class="bad">${e.kind==='anchor'?`固定點 ${e.anchor+1} 拔出：受力 ${fmt(e.t)}，只能承受 ${e.cap} kN`
+      :e.kind==='rope'?`繩 ${n} 斷裂：受力 ${fmt(e.t)}，繩結後強度 ${fmt(e.cap)} kN`
+      :`繩 ${n} 的扁帶斷裂：受力 ${fmt(e.t)}，強度 ${e.cap} kN`}</li>`}).join('');
+  const line=(ok,t)=>`<li class="${ok?'ok':'bad'}">${ok?'✓':'✗'} ${t}</li>`;
+  const mix=new Set(branches.filter(b=>b.anchors.length>1).map(b=>b.mode)).size>1;
+  const dyn=m=>`下墜 ${m.drop.toFixed(2)} m，衝擊力 ${fmt(m.impact)} kN（重物的 ${fmt(m.impact/level.F)} 倍）`;
+  const why=e=>e.kind==='anchor'?`固定點 ${e.anchor+1} 拔出`:`${e.kind==='rope'?'繩':'扁帶'} ${LETTER[e.bi]} 斷裂`;
+  const runs=r.runs.map(u=>`<li class="${u.held?'':'bad'}"><b>${u.cut.rope!==undefined?`繩 ${LETTER[u.cut.rope]} 斷掉`:`固定點 ${u.cut.anchor+1} 失效`}</b><br>
+    ${u.drop>0?dyn(u):'剩下的系統無法承接'}${u.rope?`<br>繩最高張力 ${fmt(u.rope.t)} / ${fmt(u.rope.cap)} kN`:''}<br>
+    ${u.events.length?u.events.map(why).join('、')+'，':''}${u.held?'撐住':'墜落'}</li>`).join('');
+  box.innerHTML=`<div class="stars">${'★'.repeat(r.stars)}${'☆'.repeat(3-r.stars)}</div>
+  <b>${r.stars===3?'完美架點':r.stars===2?'撐住了，但備份不足':r.stars===1?'有元件失效，勉強撐住':'系統崩潰，重物墜落'}</b>
+  <ul>${line(r.main.held,'重物沒墜落')}${line(r.clean,'無拔點、無斷裂')}${line(r.backup,'任一不穩固點失效仍撐住')}</ul>
+  ${mix?'<p class="note">這組同時使用了均力與分力。</p>':''}
+  ${ev?`<ul>${ev}</ul>`:''}
+  ${ev&&r.main.drop>0?`<p class="note">${dyn(r.main)}</p>`:''}
+  ${runs?`<h2>失效衝擊分析</h2><ul class="runs">${runs}</ul>`:''}
+  ${r.clean&&!r.backup?`<p class="note">${r.weak?`固定點 ${r.weak.anchor+1} 一旦失效，衝擊會讓系統撐不住。`:''}</p>`:''}`;
+}
+function tip(){
+  $('tip').textContent=notice||(edit?'編輯模式：拖曳固定點移動，點選後在右側改類型與強度。':tool==='del'?'點圖上的繩子、扁帶或集結點即可刪除。扁帶和它的繩子會一起刪除。'
+    :tool==='rope'?'點固定點接一條繩到分力盤，同一點可接兩次；第三次點會刪掉該點的直接繩。'
+    :pending===null?`點第 1 個固定點，架${MODE[tool]}扁帶（共 ${nsl} 點）。每個固定點最多用兩次。`:`已選固定點 ${pending.map(i=>i+1).join('、')}，再點第 ${pending.length+1} 個固定點。`);
+  notice='';
+}
+function update(clear=true){
+  if(clear)result=null;
+  $('load').textContent=level.F+' kN';$('kg').textContent=`（約 ${Math.round(level.F*1000/9.81/10)*10} 公斤）`;$('wins').textContent=wins;
+  document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===tool));
+  tip();draw();list();panel();
+}
+/* 拖曳範圍：扁帶點在固定點下方，分力盤在扁帶點下方 */
+const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+const slings=()=>branches.filter(b=>b.anchors.length>1);
+function fixPlate(){
+  const top=Math.max(...level.anchors.map(a=>a.y))+.7;
+  plate.y=clamp(plate.y,Math.max(top,...slings().map(b=>b.pos.y+.5)),4.3);
+}
+function move(n,x,y){
+  if(n==='P'){plate={x:clamp(x,.5,7.5),y};fixPlate()}
+  else{const b=branches[n],top=Math.max(...b.anchors.map(i=>level.anchors[i].y))+.35;
+    b.pos={x:clamp(x,.3,7.7),y:clamp(y,top,plate.y-.5)};
+    if(b.mode==='even')b.pos=restPos(b,level.anchors)}
+  update();
+}
+function remove(bi){
+  notice=`已刪除：${who(branches[bi])}的繩段。`;
+  branches.splice(bi,1);pending=null;update();
+}
+function tapAnchor(i){
+  if(tool==='del'){
+    const on=branches.map((b,k)=>b.anchors.includes(i)?k:-1).filter(k=>k>=0);
+    if(on.length===1){remove(on[0]);return}
+    notice=on.length?`固定點 ${i+1} 掛了 2 條，請點你要刪的那條線。`:`固定點 ${i+1} 上沒有東西可刪。`;
+    update();return;
+  }
+  const full=uses(i)>=MAXUSE,msg=`固定點 ${i+1} 已使用 2 次。要換架法，請先用「刪除」工具移除一條。`;
+  if(tool==='rope'){
+    if(!full)branches.push(mk([i],'rope',level.anchors,sel));
+    else if(branches.some(b=>b.anchors.length===1&&b.anchors[0]===i))branches=branches.filter(b=>!(b.anchors.length===1&&b.anchors[0]===i));
+    else notice=msg;
+  }
+  else if(pending&&pending.includes(i)){pending=pending.filter(k=>k!==i);if(!pending.length)pending=null}
+  else if(full)notice=msg;
+  else{
+    pending=[...(pending||[]),i];
+    if(pending.length===nsl){
+      const b=mk(pending,tool,level.anchors,sel);
+      /* 避免兩個扁帶集結點疊在一起 */
+      for(let n=0;n<4&&slings().some(o=>Math.hypot(o.pos.x-b.pos.x,o.pos.y-b.pos.y)<.4);n++)b.pos.y+=.45;
+      b.pos=restPos(b,level.anchors);branches.push(b);pending=null;fixPlate();
+    }
+  }
+  update();
+}
+const tapEnd=k=>{branches[+k.slice(0,-1)][k.slice(-1)]=sel;update()};
+function refit(){
+  const top=Math.max(...level.anchors.map(a=>a.y));
+  slings().forEach(b=>{b.pos.y=Math.max(b.pos.y,Math.max(...b.anchors.map(i=>level.anchors[i].y))+.35);
+    if(b.mode==='even')b.pos=restPos(b,level.anchors)});
+  fixPlate();
+}
+function touched(){level.edited=true;result=null;refit();update()}
+function editor(){
+  const box=$('editor');box.hidden=!edit;if(!edit)return;
+  const a=selA!==null?level.anchors[selA]:null;
+  box.innerHTML=`<h2>編輯模式</h2>
+  <label class="fld">重物重量 kN<input id="eF" type="number" min="0.5" max="40" step="0.5" value="${level.F}"></label>
+  ${a?`<p style="margin:10px 0 4px"><b>固定點 ${selA+1}</b></p>
+  <label class="fld">類型<select id="eK"><option value="w"${a.kind==='w'?' selected':''}>不穩固</option><option value="s"${a.kind==='s'?' selected':''}>超強（不會失效）</option></select></label>
+  <label class="fld">強度 kN<input id="eC" type="number" min="1" max="60" step="1" value="${a.kind==='s'?'':a.cap}" ${a.kind==='s'?'disabled placeholder="∞"':''}></label>`
+  :'<p class="note">點一個固定點選取，再拖曳或用方向鍵移動。</p>'}
+  <p class="note">改動後「看一組解答」會重新計算；若找不到三星解會告知。</p>`;
+}
+$('editor').addEventListener('change',e=>{
+  const v=+e.target.value,a=selA!==null&&level.anchors[selA];
+  if(e.target.id==='eF'){level.F=clamp(v||level.F,.5,40);e.target.value=level.F}
+  else if(e.target.id==='eK'){a.kind=e.target.value;a.cap=a.kind==='s'?Infinity:(isFinite(a.cap)?a.cap:8);editor()}
+  else if(e.target.id==='eC'){a.cap=clamp(Math.round(v)||a.cap,1,60);e.target.value=a.cap}
+  touched();
+});
+$('edit').onclick=()=>{edit=!edit;$('edit').setAttribute('aria-pressed',edit);pending=null;editor();update(false)};
+function moveAnchor(i,x,y){
+  const a=level.anchors[i];a.x=clamp(x,.4,7.6);a.y=clamp(y,.6,2.6);touched();
+}
+function newLevel(){
+  selA=null;
+  level=makeLevel($('type').value);editor();branches=[];pending=null;helped=scored=false;
+  plate={x:4,y:3.4};update();
+}
+KNOTS.forEach(k=>{
+  const b=document.createElement('button');b.dataset.knot=k.id;b.setAttribute('aria-pressed',k.id===sel);
+  b.innerHTML=`<span>${k.name}<small>剩 ${fmt(ROPE*k.k)} kN${k.tag?'・'+k.tag:''}</small></span><span class="num">${Math.round(k.k*100)}%</span>`;
+  b.onclick=()=>{sel=k.id;document.querySelectorAll('[data-knot]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.knot===sel))};
+  $('knots').appendChild(b);
+});
+document.querySelectorAll('[data-cnt]').forEach(b=>b.onclick=()=>{nsl=+b.dataset.cnt;pending=null;
+  document.querySelectorAll('[data-cnt]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  if(tool==='rope'||tool==='del')tool='even';update(false)});
+document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;pending=null;notice='';tip();draw()});
+$('list').addEventListener('change',e=>{
+  const{i,k}=e.target.dataset,b=branches[i];b[k]=e.target.value;
+  if(k==='mode'&&b.mode==='even')b.pos=restPos(b,level.anchors);
+  const id=e.target.id;update();$(id).focus();
+});
+$('list').addEventListener('click',e=>{const d=e.target.dataset.del;if(d!==undefined)remove(+d)});
+let drag=null;
+$('scene').addEventListener('pointerdown',e=>{
+  const t=e.target.closest('[data-a],[data-end],[data-n],[data-del]');if(!t)return;
+  if(tool==='del'&&t.dataset.a===undefined&&t.dataset.n!=='P'){
+    const{del,end,n}=t.dataset;remove(del!==undefined?+del:end!==undefined?+end.slice(0,-1):+n);return}
+  if(t.dataset.a!==undefined){
+    if(edit){selA=+t.dataset.a;drag={a:selA};e.preventDefault();$('scene').setPointerCapture(e.pointerId);editor();draw()}
+    else tapAnchor(+t.dataset.a)}
+  else if(t.dataset.end!==undefined)tapEnd(t.dataset.end);
+  else{drag=t.dataset.n==='P'?'P':+t.dataset.n;e.preventDefault();$('scene').setPointerCapture(e.pointerId)}
+});
+$('scene').addEventListener('pointermove',e=>{
+  if(drag===null)return;const b=$('scene').getBoundingClientRect();
+  if(drag.a!==undefined){moveAnchor(drag.a,(e.clientX-b.left)/b.width*8,(e.clientY-b.top)/b.height*5.2);return}
+  move(drag,(e.clientX-b.left)/b.width*8,(e.clientY-b.top)/b.height*5.2);
+});
+['pointerup','pointercancel'].forEach(t=>$('scene').addEventListener(t,()=>drag=null));
+$('scene').addEventListener('keydown',e=>{
+  const t=e.target.closest('[data-a],[data-end],[data-n]');if(!t)return;
+  if(edit&&t.dataset.a!==undefined){
+    const i=+t.dataset.a,d={ArrowLeft:[-.1,0],ArrowRight:[.1,0],ArrowUp:[0,-.1],ArrowDown:[0,.1]}[e.key];
+    if(d){e.preventDefault();selA=i;moveAnchor(i,level.anchors[i].x+d[0],level.anchors[i].y+d[1]);editor()}
+    else if(e.key==='Enter'||e.key===' '){e.preventDefault();selA=i;editor();draw()}
+    return}
+  const bi=t.dataset.end!==undefined?+t.dataset.end.slice(0,-1):t.dataset.n!==undefined&&t.dataset.n!=='P'?+t.dataset.n:null;
+  if(bi!==null&&(e.key==='Delete'||e.key==='Backspace'||(tool==='del'&&(e.key==='Enter'||e.key===' ')))){e.preventDefault();remove(bi);return}
+  if(e.key==='Enter'||e.key===' '){
+    if(t.dataset.a!==undefined){e.preventDefault();tapAnchor(+t.dataset.a)}
+    else if(t.dataset.end!==undefined){e.preventDefault();tapEnd(t.dataset.end)}
+    return}
+  const d={ArrowLeft:[-.1,0],ArrowRight:[.1,0],ArrowUp:[0,-.1],ArrowDown:[0,.1]}[e.key];
+  if(d&&t.dataset.n!==undefined){e.preventDefault();const n=t.dataset.n==='P'?'P':+t.dataset.n,p=n==='P'?plate:branches[n].pos;move(n,p.x+d[0],p.y+d[1])}
+});
+$('new').onclick=newLevel;$('type').onchange=newLevel;
+$('clear').onclick=()=>{branches=[];pending=null;update()};
+$('hint').onclick=()=>{
+  if(level.edited){level.sol=findMixed(level.anchors,level.F)||findDirect(level.anchors,level.F);level.edited=false}
+  const s=level.sol;
+  if(!s){notice='目前的固定點與重量找不到三星解，請調整。';update(false);return}
+  branches=s.branches.map(b=>({...b,pos:b.pos&&{...b.pos}}));plate={...s.plate};pending=null;helped=true;result={hint:true};update(false)};
+$('preview').onclick=e=>{show=!show;e.target.setAttribute('aria-pressed',show);draw()};
+$('test').onclick=()=>{
+  if(!branches.length){result={empty:true};draw();panel();return}
+  pending=null;result=grade(branches,level.anchors,plate,level.F,true);
+  if(result.stars===3&&!helped&&!scored){scored=true;wins++;try{localStorage.setItem('rope-wins',wins)}catch(e){}}
+  update(false);
+};
+newLevel();
+</script>
+
+</body></html>
